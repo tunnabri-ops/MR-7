@@ -1,0 +1,4 @@
+node_modules/
+mr7.config.json
+*.log
+.DS_Store
