@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MR-7 — model router studio</title>
+<style>
+  :root { color-scheme: light dark; --bg:#0f1115; --card:#171a21; --line:#262b36; --tx:#e8ebf1; --mut:#9aa3b2; --acc:#5eead4; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f7f9; --card:#fff; --line:#e2e5ea; --tx:#14171d; --mut:#5b6472; --acc:#0d9488; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.55 system-ui, sans-serif; background:var(--bg); color:var(--tx); }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 18px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; } h1 span { color: var(--acc); }
+  .sub { color: var(--mut); margin: 0 0 22px; }
+  .card { background: var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+  textarea { width:100%; min-height:110px; resize:vertical; background:transparent; color:var(--tx);
+             border:1px solid var(--line); border-radius:10px; padding:12px; font:inherit; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+  select, button { font:inherit; border-radius:10px; padding:9px 14px; border:1px solid var(--line);
+                   background:transparent; color:var(--tx); cursor:pointer; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#06231f; font-weight:650; }
+  .chip { border:1px solid var(--line); border-radius:999px; padding:5px 11px; font-size:13px; color:var(--mut); cursor:pointer; background:none; }
+  .big { font-size:24px; font-weight:700; } .mut { color:var(--mut); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:14px; }
+  .stat b { display:block; font-size:19px; } .stat span { color:var(--mut); font-size:13px; }
+  .bar { height:8px; background:var(--line); border-radius:99px; overflow:hidden; margin-top:6px; }
+  .bar i { display:block; height:100%; background:var(--acc); }
+  ul { margin:8px 0 0; padding-left:18px; color:var(--mut); }
+  code { background:var(--line); padding:1px 6px; border-radius:6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span>MR-7</span> model router</h1>
+  <p class="sub">Paste a prompt. MR-7 classifies it locally and picks the cheapest model that is actually good enough — with the reasons shown. Dry-run only: nothing is sent to any provider from this page.</p>
+
+  <section class="card">
+    <textarea id="prompt" placeholder="e.g. Refactor this TypeScript API endpoint and add unit tests for the error handling…">Hi! What time is it in Dhaka?</textarea>
+    <div class="row">
+      <label>Policy
+        <select id="policy">
+          <option value="balanced">balanced</option>
+          <option value="cheapest">cheapest</option>
+          <option value="fastest">fastest</option>
+          <option value="best">best</option>
+        </select>
+      </label>
+      <button class="primary" id="go">Route it</button>
+      <span class="mut" id="status"></span>
+    </div>
+    <div class="row" id="examples"></div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <div class="big" id="model"></div>
+    <div class="mut" id="meta"></div>
+    <div class="grid">
+      <div class="stat"><b id="cost"></b><span>estimated cost</span></div>
+      <div class="stat"><b id="baseline"></b><span id="baselineLabel">always-premium cost</span></div>
+      <div class="stat"><b id="savings"></b><span>saved</span></div>
+      <div class="stat"><b id="tokens"></b><span>est. input tokens</span></div>
+    </div>
+    <p class="mut" style="margin:16px 0 0">Complexity <b id="cx"></b>/100</p>
+    <div class="bar"><i id="cxbar"></i></div>
+    <p class="mut" style="margin:16px 0 0">Fallbacks: <span id="fallbacks"></span></p>
+    <ul id="reasons"></ul>
+  </section>
+
+  <p class="mut">API: <code>POST /v1/route</code> · <code>POST /v1/chat/completions</code> with <code>"model":"auto"</code> · <code>GET /v1/models</code></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const examples = [
+  'Hi there!',
+  'Extract every date from this contract and return JSON',
+  'Debug this Python function — stack trace: ValueError at line 42',
+  'Design a system architecture, prove the algorithm complexity trade-off step by step',
+  'Write a cover letter for a product designer role',
+];
+for (const ex of examples) {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = ex.slice(0, 42) + (ex.length > 42 ? '…' : '');
+  b.onclick = () => { $('prompt').value = ex; route(); };
+  $('examples').appendChild(b);
+}
+async function route() {
+  $('status').textContent = 'routing…';
+  try {
+    const res = await fetch('/v1/route', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt: $('prompt').value, policy: $('policy').value }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || res.status);
+    $('result').hidden = false;
+    $('model').textContent = d.model + '  ·  ' + d.tier + ' tier';
+    $('meta').textContent = d.category + ' task · ' + d.policy + ' policy · needs: ' + d.requiredCaps.join(', ');
+    $('cost').textContent = '$' + d.estCostUsd;
+    $('baseline').textContent = '$' + d.baselineCostUsd;
+    $('baselineLabel').textContent = 'always-' + d.baselineModel + ' cost';
+    $('savings').textContent = d.savingsPct + '%';
+    $('tokens').textContent = d.estInputTokens;
+    $('cx').textContent = d.complexity;
+    $('cxbar').style.width = d.complexity + '%';
+    $('fallbacks').textContent = d.fallbacks.join(' → ') || 'none';
+    $('reasons').innerHTML = d.reasons.map(r => '<li></li>').join('');
+    [...$('reasons').children].forEach((li, i) => li.textContent = d.reasons[i]);
+    $('status').textContent = '';
+  } catch (e) {
+    $('status').textContent = 'Could not reach /v1/route — run `mr7 serve` and open this page from there. (' + e.message + ')';
+  }
+}
+$('go').onclick = route;
+$('policy').onchange = route;
+route();
+</script>
+</body>
+</html>
