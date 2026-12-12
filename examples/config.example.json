@@ -1,0 +1,114 @@
+{
+  "policy": "balanced",
+  "defaultOutputTokens": 800,
+  "models": [
+    {
+      "id": "nano-1",
+      "tier": "nano",
+      "context": 128000,
+      "inputPer1M": 0.05,
+      "outputPer1M": 0.2,
+      "latencyMs": 350,
+      "quality": 62,
+      "caps": [
+        "chat",
+        "extract",
+        "writing"
+      ]
+    },
+    {
+      "id": "mini-1",
+      "tier": "mini",
+      "context": 128000,
+      "inputPer1M": 0.15,
+      "outputPer1M": 0.6,
+      "latencyMs": 550,
+      "quality": 74,
+      "caps": [
+        "chat",
+        "extract",
+        "writing",
+        "code"
+      ]
+    },
+    {
+      "id": "standard-1",
+      "tier": "standard",
+      "context": 200000,
+      "inputPer1M": 0.8,
+      "outputPer1M": 3.2,
+      "latencyMs": 900,
+      "quality": 86,
+      "caps": [
+        "chat",
+        "extract",
+        "writing",
+        "code",
+        "tools"
+      ]
+    },
+    {
+      "id": "vision-1",
+      "tier": "standard",
+      "context": 128000,
+      "inputPer1M": 0.9,
+      "outputPer1M": 3.6,
+      "latencyMs": 1100,
+      "quality": 85,
+      "caps": [
+        "chat",
+        "vision",
+        "extract",
+        "tools"
+      ]
+    },
+    {
+      "id": "pro-1",
+      "tier": "pro",
+      "context": 400000,
+      "inputPer1M": 2.5,
+      "outputPer1M": 10,
+      "latencyMs": 1600,
+      "quality": 93,
+      "caps": [
+        "chat",
+        "extract",
+        "writing",
+        "code",
+        "tools",
+        "vision",
+        "reasoning"
+      ]
+    },
+    {
+      "id": "max-1",
+      "tier": "max",
+      "context": 1000000,
+      "inputPer1M": 6,
+      "outputPer1M": 24,
+      "latencyMs": 3200,
+      "quality": 98,
+      "caps": [
+        "chat",
+        "extract",
+        "writing",
+        "code",
+        "tools",
+        "vision",
+        "reasoning"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "pattern": "invoice|receipt",
+      "tier": "mini"
+    }
+  ],
+  "upstreams": {
+    "mini-1": {
+      "baseUrl": "http://localhost:11434/v1",
+      "model": "llama3.1"
+    }
+  }
+}
